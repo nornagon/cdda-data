@@ -436,6 +436,26 @@ export default async function run({ github, context, dryRun = false }) {
 
     console.groupEnd();
 
+    console.group("Downloading tilesets...");
+    const tilesetAsset = release.assets.find((a) => /^cdda-tilesets-.*\.zip$/.test(a.name));
+    if (tilesetAsset) {
+      console.log("Found tileset asset in release")
+      const response = await fetch(tilesetAsset.browser_download_url);
+      if (!response.ok) {
+        throw new Error(`Tileset asset download failed: ${response.status}: ${response.statusText}`)
+      }
+      // @ts-expect-error
+      const z = new AdmZip(Buffer.from(await response.arrayBuffer()));
+      for (const entry of z.getEntries()) {
+        if (!entry.isDirectory) {
+          await createBlob(`${pathBase}/gfx/${entry.entryName}`, entry.getData());
+        }
+      }
+    } else {
+      console.log("No tileset found for release")
+    }
+    console.groupEnd();
+
     if (backfill) {
       backfilledBuilds.set(tag_name, langs);
     } else {
